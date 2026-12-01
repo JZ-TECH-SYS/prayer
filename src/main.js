@@ -10,6 +10,7 @@ const { deveInstalar, getUltimaImpressao } = require("./core/printer");
 
 let webSocketServerRunning = false;
 let lastDownloadedUpdate = null;
+let esperandoParaInstalar = false;
 
 const isDev = !app.isPackaged;
 const appVersion = app.getVersion();
@@ -69,7 +70,10 @@ updateManager.on("error", (error) => {
 updateManager.on("update-downloaded", (info) => {
   lastDownloadedUpdate = info;
   logger.info("✅ Atualização baixada", info);
-  showTrayNotification("✅ Atualização pronta", "Clique para instalar a nova versão");
+  // um laço só: a busca de hora em hora pode avisar de novo a mesma atualização já baixada
+  if (esperandoParaInstalar) return;
+  esperandoParaInstalar = true;
+  showTrayNotification("✅ Atualização pronta", "Será instalada sozinha quando ninguém estiver imprimindo");
   instalarQuandoParado(info);
 });
 
