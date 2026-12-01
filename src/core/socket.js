@@ -39,7 +39,7 @@ async function startWebSocketServer() {
   }
 
   try {
-    wss = new WebSocket.Server({ port: 8080 });
+    wss = new WebSocket.Server({ host: "127.0.0.1", port: 8080 }); // só este PC: outro computador da rede não manda imprimir
   } catch (e) {
     if (e && e.code === 'EADDRINUSE') {
       erro(PORTA_OCUPADA);
@@ -79,7 +79,9 @@ async function startWebSocketServer() {
     status: "ATIVO"
   });
 
-  wss.on("connection", (ws) => {
+  wss.on("connection", (ws, req) => {
+    // Por ora só registra de qual site veio; bloquear depois de conhecer a lista real de domínios.
+    logger.info("Origem da conexão", { origin: req && req.headers && req.headers.origin });
     sucesso("Cliente conectado!");
     logger.info("Nova conexão WebSocket estabelecida", {
       clientesConectados: wss.clients.size,

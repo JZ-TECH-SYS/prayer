@@ -1,7 +1,7 @@
 const os = require("os");
 const fs = require("fs");
 const path = require("path");
-const { exec } = require("child_process");
+const { exec, execFile } = require("child_process");
 const { gerarNomeUnico } = require("./arquivos");
 const { erro } = require("../core/notificacao");
 const iconv = require("iconv-lite");
@@ -164,8 +164,8 @@ async function imprimirTexto(dados) {
     return { status: "error", message: "Impressora não localizada" };
   }
 
-  // converte msg (UTF-8) para CP850
-  const buffer = iconv.encode(msg, "UTF-8");
+  // Térmicas (ELGIN/Epson) vêm de fábrica em CP850: em UTF-8 o "ç" saía como "Ã§".
+  const buffer = iconv.encode(msg, "CP850");
   const filePath = criarArquivoTemporario(buffer, "txt", { tipo: "RAW" });
   if (!filePath) {
     return {
@@ -183,84 +183,105 @@ async function imprimirTexto(dados) {
     msg: msg.substring(0, 150) // primeiros 150 chars do conteúdo
   });
 
+  // 1º: bytes direto na FILA (winspool RAW) — não precisa compartilhar a impressora.
+  // 2º (reserva): copy /b para o compartilhamento, como era antes.
+  let motivoFila = null;
+  if (alvo.queueName) {
+    try {
+      const escritos = await enviarRawParaFila(alvo.queueName, filePath);
+      logger.info("Impressão concluída com sucesso", { impressora, queueName: alvo.queueName, bytes: escritos, metodo: "winspool RAW" });
+      apagar(filePath);
+      return { status: "success", message: "Impresso com sucesso", acao: "imprimir" };
+    } catch (e) {
+      motivoFila = e.message;
+      logger.error("Falha ao enviar RAW direto para a fila", { impressora, queueName: alvo.queueName, erro: motivoFila });
+    }
+  }
+
   return new Promise((resolve) => {
-    // Preferir COMPARTILHAMENTO (UNC) para RAW
     const destino = alvo.sharePath || `\\\\localhost\\${alvo.queueName}`;
     const cmd = `copy /b "${filePath}" "${destino}"`;
-
-    logger.info("Iniciando envio para impressora", {
-      impressora,
-      cmd,
-      destino,
-      queueName: alvo.queueName
-    });
-
+    logger.info("Tentando reserva pelo compartilhamento", { impressora, cmd, destino });
     exec(cmd, (error, stdout, stderr) => {
-      if (error) {
-        console.error("Erro ao imprimir:", error.message);
-        logger.error("Falha no método primário de impressão", {
-          impressora,
-          erro: error.message,
-          stdout,
-          stderr,
-          destino,
-          metodo: "copy /b",
-          tentandoFallback: !!alvo.queueName
-        });
-        // Fallback opcional: tentar print.exe pela fila (para texto simples)
-        if (alvo.queueName) {
-          const fallback = `print /d:"${alvo.queueName}" "${filePath}"`;
-          logger.warn("Executando método alternativo de impressão", {
-            impressora,
-            comandoFallback: fallback,
-            metodo: "print.exe",
-            motivo: "copy /b falhou"
-          });
-          return exec(fallback, (err2, out2, errOut2) => {
-
-            if (err2) {
-              logger.error("Todos os métodos de impressão falharam", {
-                impressora,
-                erroFallback: err2.message,
-                saidaFallback: out2,
-                erroSaidaFallback: errOut2,
-                metodosTestados: ["copy /b", "print.exe"]
-              });
-              return resolve({ status: "error", message: error.message });
-            }
-            logger.info("Impressão concluída via método alternativo", {
-              impressora,
-              metodo: "print.exe",
-              saida: out2,
-              status: "SUCESSO_FALLBACK"
-            });
-            return resolve({
-              status: "success",
-              message: "Impresso com sucesso (fallback)",
-              acao: "imprimir",
-            });
-          });
-        }
-
-        return resolve({
-          status: "error",
-          message: `Falha de impressão: ${error.message}`,
-        });
+      apagar(filePath);
+      // copy devolve "0 arquivo(s) copiado(s)" com código 0 em alguns Windows: conferir a saída.
+      if (error || !/\b1\b/.test(stdout || "")) {
+        logger.error("Todos os métodos de impressão falharam", { impressora, motivoFila, erro: error && error.message, stdout, stderr, destino });
+        return resolve({ status: "error", message: mensagemClara(motivoFila, alvo) });
       }
-
-      logger.info("Impressão concluída com sucesso", {
-        impressora,
-        queueName: alvo.queueName,
-        stdout: stdout.trim(),
-        bytes: buffer.length,
-        metodo: "copy /b"
-      });
-      resolve({
-        status: "success",
-        message: "Impresso com sucesso",
-        acao: "imprimir",
-      });
+      logger.info("Impressão concluída com sucesso", { impressora, destino, bytes: buffer.length, metodo: "copy /b" });
+      resolve({ status: "success", message: "Impresso com sucesso", acao: "imprimir" });
     });
+  });
+}
+
+function apagar(f) {
+  try { fs.unlinkSync(f); } catch (_) { }
+}
+
+// Motivo legível para a loja/ClickERP em vez de "falha" calada.
+function mensagemClara(motivoFila, alvo) {
+  const m = String(motivoFila || "");
+  if (/OpenPrinter falhou: 1801/.test(m)) return `Impressora "${alvo.queueName}" não encontrada no Windows.`;
+  if (alvo.WorkOffline) return `Impressora "${alvo.queueName}" está offline. Confira cabo e energia.`;
+  if (m) return `Não consegui imprimir em "${alvo.queueName}": ${m}`;
+  return `Impressora "${alvo.queueName || ""}" sem fila e sem compartilhamento no Windows.`;
+}
+
+// Script em arquivo temporário: nome da fila e caminho vão como PARÂMETRO, nunca no texto do comando.
+const RAW_PS = `param([string]$Printer, [string]$Arquivo)
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class PrayerRawPrinter {
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+  public class DOCINFO { public string pDocName; public string pOutputFile; public string pDataType; }
+  [DllImport("winspool.drv", SetLastError=true, CharSet=CharSet.Unicode)] public static extern bool OpenPrinter(string n, out IntPtr h, IntPtr d);
+  [DllImport("winspool.drv", SetLastError=true)] public static extern bool ClosePrinter(IntPtr h);
+  [DllImport("winspool.drv", SetLastError=true, CharSet=CharSet.Unicode)] public static extern int StartDocPrinter(IntPtr h, int level, DOCINFO di);
+  [DllImport("winspool.drv", SetLastError=true)] public static extern bool EndDocPrinter(IntPtr h);
+  [DllImport("winspool.drv", SetLastError=true)] public static extern bool StartPagePrinter(IntPtr h);
+  [DllImport("winspool.drv", SetLastError=true)] public static extern bool EndPagePrinter(IntPtr h);
+  [DllImport("winspool.drv", SetLastError=true)] public static extern bool WritePrinter(IntPtr h, byte[] b, int n, out int w);
+  public static int Send(string printer, byte[] data) {
+    IntPtr h;
+    if (!OpenPrinter(printer, out h, IntPtr.Zero)) throw new Exception("OpenPrinter falhou: " + Marshal.GetLastWin32Error());
+    try {
+      var di = new DOCINFO { pDocName = "PrayerApp RAW", pDataType = "RAW" };
+      if (StartDocPrinter(h, 1, di) == 0) throw new Exception("StartDocPrinter falhou: " + Marshal.GetLastWin32Error());
+      try {
+        StartPagePrinter(h);
+        int w; if (!WritePrinter(h, data, data.Length, out w)) throw new Exception("WritePrinter falhou: " + Marshal.GetLastWin32Error());
+        EndPagePrinter(h);
+        return w;
+      } finally { EndDocPrinter(h); }
+    } finally { ClosePrinter(h); }
+  }
+}
+"@
+$bytes = [System.IO.File]::ReadAllBytes($Arquivo)
+$w = [PrayerRawPrinter]::Send($Printer, $bytes)
+if ($w -ne $bytes.Length) { throw "Escreveu $w de $($bytes.Length) bytes" }
+Write-Output "OK $w"
+`;
+
+function enviarRawParaFila(fila, arquivo) {
+  const ps1 = path.join(os.tmpdir(), `prayer-raw-${process.pid}.ps1`);
+  fs.writeFileSync(ps1, RAW_PS, "utf8");
+  return new Promise((resolve, reject) => {
+    execFile(
+      "powershell.exe",
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps1, "-Printer", fila, "-Arquivo", arquivo],
+      { timeout: 30000, windowsHide: true },
+      (err, stdout, stderr) => {
+        const m = /OK (\d+)/.exec(stdout || "");
+        if (m) return resolve(Number(m[1]));
+        const linhas = String(stderr || (err && err.message) || stdout || "").split(/\r?\n/);
+        const msg = linhas.find((l) => /falhou|Escreveu/.test(l)) || linhas[0];
+        reject(new Error((msg || "falha no envio RAW").replace(/^.*Exception[^:]*:\s*/, "").replace(/^"|"$/g, "").trim()));
+      }
+    );
   });
 }
 
