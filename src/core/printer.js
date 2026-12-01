@@ -65,7 +65,15 @@ async function imprimirCupon(dados) {
   return JSON.stringify(resultado);
 }
 
+let ultimaImpressao = 0;
+
+// Atualização silenciosa só reinicia o app depois de 5 min sem imprimir.
+function deveInstalar(agora, ultima) {
+  return agora - ultima >= 5 * 60 * 1000;
+}
+
 async function gerenciarAcaoImpressao(dados) {
+  ultimaImpressao = Date.now();
   switch (dados.acao) {
     case "todasImpressoras":
       logger.info("Solicitação de listagem de impressoras", {
@@ -94,4 +102,4 @@ async function gerenciarAcaoImpressao(dados) {
   }
 }
 
-module.exports = { gerenciarAcaoImpressao };
+module.exports = { gerenciarAcaoImpressao, deveInstalar, getUltimaImpressao: () => ultimaImpressao };

@@ -6,6 +6,7 @@ const { openLogViewer } = require("./core/logViewer");
 const { openPrinterTester } = require("./core/printerTester");
 const { createTrayController } = require("./core/trayController");
 const { createUpdateManager } = require("./core/updateManager");
+const { deveInstalar, getUltimaImpressao } = require("./core/printer");
 
 let webSocketServerRunning = false;
 let lastDownloadedUpdate = null;
@@ -69,8 +70,17 @@ updateManager.on("update-downloaded", (info) => {
   lastDownloadedUpdate = info;
   logger.info("✅ Atualização baixada", info);
   showTrayNotification("✅ Atualização pronta", "Clique para instalar a nova versão");
-  promptInstalarAtualizacao(info);
+  instalarQuandoParado(info);
 });
+
+// Sem perguntar: a loja não precisa clicar; instala quando ninguém imprime há 5 min.
+function instalarQuandoParado(info) {
+  if (deveInstalar(Date.now(), getUltimaImpressao())) {
+    logger.info("🚀 Instalando atualização sozinho", { versao: info?.version });
+    return setImmediate(() => updateManager.installUpdate());
+  }
+  setTimeout(() => instalarQuandoParado(info), 5 * 60 * 1000);
+}
 
 // Garantir instância única
 const gotTheLock = app.requestSingleInstanceLock();
@@ -101,6 +111,12 @@ app.whenReady().then(() => {
         .checkForUpdates()
         .catch((error) => logger.error("❌ Falha ao buscar atualização automática", { error }));
     }, 4000);
+    // Loja deixa o PC ligado dias seguidos: procura de novo de hora em hora.
+    setInterval(() => {
+      updateManager
+        .checkForUpdates()
+        .catch((error) => logger.error("❌ Falha ao buscar atualização automática", { error }));
+    }, 60 * 60 * 1000);
   }
 });
 
