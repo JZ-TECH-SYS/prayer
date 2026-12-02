@@ -3,9 +3,25 @@ const { imprimirTexto, imprimirCuponTermica } = require("../utils/impressora");
 const { listarImpressoras } = require("../utils/sistema");
 const { createWindowHTML } = require("../utils/janela");
 const { logger } = require("./logger");
+const { getPrinters } = require("../helpers/impressoras");
+
+// Driver "Texto genérico" não desenha HTML: só arranca o texto e sai embolado (teste 02/12/2026).
+// Recusando, o ClickERP manda o modelo simples (texto), que sai alinhado nessa impressora.
+function driverSoTexto(impressora) {
+  try {
+    const p = getPrinters().find((x) => x.Name === impressora);
+    return !!p && /generic\s*\/\s*text only|texto gen/i.test(p.DriverName || "");
+  } catch {
+    return false; // sem saber o driver, tenta o HTML como antes
+  }
+}
 
 async function imprimirHTML(dados) {
   const { impressora, msg } = dados;
+  if (driverSoTexto(impressora)) {
+    logger.info("HTML recusado: impressora com driver só de texto", { impressora });
+    return JSON.stringify({ status: "error", message: "Impressora com driver só de texto: use o modelo simples", acao: "imprimirHTML" });
+  }
   const win = createWindowHTML(msg);
 
   console.log("msg", msg);
