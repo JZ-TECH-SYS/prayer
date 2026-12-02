@@ -115,12 +115,12 @@ app.whenReady().then(() => {
         .checkForUpdates()
         .catch((error) => logger.error("❌ Falha ao buscar atualização automática", { error }));
     }, 4000);
-    // Loja deixa o PC ligado dias seguidos: procura de novo de hora em hora.
+    // Loja deixa o PC ligado dias seguidos: procura de novo a cada 15 min.
     setInterval(() => {
       updateManager
         .checkForUpdates()
         .catch((error) => logger.error("❌ Falha ao buscar atualização automática", { error }));
-    }, 60 * 60 * 1000);
+    }, 15 * 60 * 1000);
   }
 });
 
@@ -184,6 +184,17 @@ function showAboutDialog() {
 }
 
 function handleQuitRequest() {
+  // Sem o Prayer aberto o ClickERP não imprime: confirma antes de fechar.
+  const escolha = dialog.showMessageBoxSync({
+    type: "question",
+    buttons: ["Cancelar", "Sair"],
+    defaultId: 0,
+    cancelId: 0,
+    title: "Fechar o Prayer?",
+    message: "Fechar o Prayer?",
+    detail: "Com ele fechado, o ClickERP não imprime comprovantes nem etiquetas.",
+  });
+  if (escolha !== 1) return;
   logger.info("❌ Encerrando aplicação via menu do tray");
   showTrayNotification("👋 Até logo!", "Prayer System foi encerrado");
   setTimeout(() => {

@@ -95,7 +95,8 @@ function createUpdateManager(options = {}) {
             return false;
         }
 
-        autoUpdater.quitAndInstall();
+        // (silencioso, reabrir depois): a loja não vê instalador nem fica sem o Prayer aberto.
+        autoUpdater.quitAndInstall(true, true);
         return true;
     }
 
