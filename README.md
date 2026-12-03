@@ -104,7 +104,19 @@ ws.send(JSON.stringify({
 > - A ação `imprimir` aceita qualquer payload RAW compatível com a impressora alvo.
 > - A ação `imprimirHTML` renderiza HTML/CSS usando Chromium — ajuste a largura para impressoras térmicas.
 
+## 📝 Novidades da 1.0.8 (02/12/2026)
+
+- **Sem balões a cada tela**: "Cliente conectado/desconectado" vai só para o registro.
+- **Atualização em silêncio**: procura a cada 15 min (antes 1 h) e instala sem janela, reabrindo o Prayer (`quitAndInstall(true, true)`).
+- **"Sair" pergunta antes de fechar** (com o Prayer fechado o ClickERP não imprime).
+- **Driver "Texto genérico" (Generic / Text Only)**: o Prayer confere o driver e recusa o HTML (registro "HTML recusado"); o ClickERP manda então o modelo simples, alinhado.
+- **Cupom de teste completo, sem emoji**, nas abas texto e HTML: itens genéricos, total, pagamento, linha de acentos (com e sem acento), régua de 32 colunas (58 mm) e "TESTE - SEM VALOR FISCAL".
+
+Documentação de melhorias futuras: [docs/melhoria-futura-trava-de-sites.md](docs/melhoria-futura-trava-de-sites.md) (trava por Origin no WebSocket — não implementada).
+
 ## 🔍 Troubleshooting rápido
+
+- **Comprovante sai embolado ou com letra trocada**: driver só de texto ou impressora em modo texto — use o modelo simples sem acento (o ClickERP já manda assim) ou instale o driver da térmica.
 
 - **Porta 8080 ocupada**: encerre outros serviços ou altere a porta em `src/core/socket.js`.
 - **Atualização não inicia**: confirme que existe um release `vX.Y.Z` com `latest.yml` e `.exe` correspondentes.

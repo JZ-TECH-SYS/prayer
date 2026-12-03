@@ -82,7 +82,6 @@ async function startWebSocketServer() {
   wss.on("connection", (ws, req) => {
     // Por ora só registra de qual site veio; bloquear depois de conhecer a lista real de domínios.
     logger.info("Origem da conexão", { origin: req && req.headers && req.headers.origin });
-    sucesso("Cliente conectado!");
     logger.info("Nova conexão WebSocket estabelecida", {
       clientesConectados: wss.clients.size,
       timestamp: new Date().toISOString()
@@ -148,7 +147,6 @@ async function startWebSocketServer() {
     });
 
     ws.on("close", () => {
-      alerta("Cliente desconectado.");
       logger.info("Cliente desconectado do WebSocket", {
         clientesRestantes: wss.clients.size,
         timestamp: new Date().toISOString()
