@@ -1,0 +1,63 @@
+// Tamanho do papel de cada impressora: bobina 58, bobina 80 ou folha A4 (03/12/2026).
+// O driver às vezes informa A4 numa bobina de 80 (Tamara/Aparecida): o cupom saía estreito e com
+// folha em branco. Aqui o Prayer decide o papel e FORÇA esse tamanho na impressão.
+// Ordem: o que a loja escolheu (guardado) → palpite pelo nome (POS-58, 80mm…) → pergunta 1 vez e guarda.
+const fs = require("fs");
+const path = require("path");
+
+const OPCOES = ["58", "80", "A4"];
+
+function palpitePeloNome(nome) {
+  const m = String(nome || "").match(/(?:^|\D)(58|80)(?:\s*mm)?(?:\D|$)/i);
+  return m ? m[1] : null;
+}
+
+function arquivo() {
+  const { app } = require("electron");
+  return path.join(app.getPath("userData"), "bobinas.json");
+}
+
+function ler() {
+  try { return JSON.parse(fs.readFileSync(arquivo(), "utf8")) || {}; } catch { return {}; }
+}
+
+function gravar(mapa) {
+  try { fs.writeFileSync(arquivo(), JSON.stringify(mapa, null, 2)); } catch { /* sem gravar: pergunta de novo da próxima vez */ }
+}
+
+function perguntar(impressora) {
+  const { dialog } = require("electron");
+  const i = dialog.showMessageBoxSync({
+    type: "question",
+    buttons: ["Bobina 58 mm (estreita)", "Bobina 80 mm (larga)", "Folha A4"],
+    defaultId: 1,
+    cancelId: 1,
+    title: "Qual é o papel desta impressora?",
+    message: `Qual é o papel da impressora "${impressora}"?`,
+    detail: "O Prayer pergunta só desta vez e guarda. Para mudar depois: ícone do Prayer → Perguntar o papel de novo.",
+  });
+  return OPCOES[i] || "80";
+}
+
+function bobinaDa(impressora) {
+  const mapa = ler();
+  if (OPCOES.includes(mapa[impressora])) return mapa[impressora];
+  const b = palpitePeloNome(impressora) || perguntar(impressora);
+  mapa[impressora] = b;
+  gravar(mapa);
+  return b;
+}
+
+function esquecerTodas() {
+  gravar({});
+}
+
+// Electron mede em mícrons; 96 px por polegada. Altura = o tamanho do cupom (bobina não tem fim).
+function tamanhoDaPagina(bobina, alturaPx) {
+  if (bobina === "A4") return "A4";
+  const largura = Number(bobina) * 1000;
+  const altura = Math.max(Math.ceil(((Number(alturaPx) || 0) * 25400) / 96) + 5000, 50000);
+  return { width: largura, height: altura };
+}
+
+module.exports = { palpitePeloNome, bobinaDa, esquecerTodas, tamanhoDaPagina };

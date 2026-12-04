@@ -4,6 +4,7 @@ const { listarImpressoras } = require("../utils/sistema");
 const { createWindowHTML } = require("../utils/janela");
 const { logger } = require("./logger");
 const { getPrinters } = require("../helpers/impressoras");
+const { bobinaDa, tamanhoDaPagina } = require("./bobina");
 
 // Driver "Texto genérico" não desenha HTML: só arranca o texto e sai embolado (teste 02/12/2026).
 // Recusando, o ClickERP manda o modelo simples (texto), que sai alinhado nessa impressora.
@@ -31,11 +32,17 @@ async function imprimirHTML(dados) {
     tipo: "HTML"
   });
   return new Promise((resolve) => {
-    win.webContents.on("did-finish-load", () => {
+    win.webContents.on("did-finish-load", async () => {
+      // Papel forçado (58/80 mm ou A4): o cupom ocupa a bobina inteira mesmo com driver que diz A4.
+      const bobina = bobinaDa(impressora);
+      // Na bobina o cupom ocupa a largura toda (o CSS do ClickERP limita a 48 mm, a faixa segura sem saber o papel).
+      if (bobina !== "A4") await win.webContents.insertCSS("body{max-width:none!important;margin:0 auto!important}").catch(() => {});
+      const altura = await win.webContents.executeJavaScript("document.documentElement.scrollHeight").catch(() => 0);
       win.webContents.print({
         silent: true,
         printBackground: true,
         deviceName: impressora,
+        pageSize: tamanhoDaPagina(bobina, altura),
         margins: {
           marginType: 'none'
         }
@@ -45,6 +52,7 @@ async function imprimirHTML(dados) {
           impressora,
           success,
           erro: err,
+          bobina,
           metodo: "Electron webContents.print"
         });
         win.close();

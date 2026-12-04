@@ -1,0 +1,14 @@
+// node src/core/bobina.test.js
+const assert = require("assert");
+const { palpitePeloNome, tamanhoDaPagina } = require("./bobina");
+assert.strictEqual(palpitePeloNome("POS-58"), "58");
+assert.strictEqual(palpitePeloNome("POS-80C"), "80");
+assert.strictEqual(palpitePeloNome("Elgin i9 80mm"), "80");
+assert.strictEqual(palpitePeloNome("C3Tech 58 mm"), "58");
+assert.strictEqual(palpitePeloNome("EPSON TM-T20X"), null);
+assert.strictEqual(palpitePeloNome("HP LaserJet 1580"), null); // 1580 não é bobina
+assert.strictEqual(palpitePeloNome("Microsoft Print to PDF"), null);
+assert.deepStrictEqual(tamanhoDaPagina("80", 960), { width: 80000, height: 259000 });
+assert.deepStrictEqual(tamanhoDaPagina("58", 10), { width: 58000, height: 50000 });
+assert.strictEqual(tamanhoDaPagina("A4", 999), "A4");
+console.log("bobina: ok");
