@@ -55,7 +55,9 @@ function esquecerTodas() {
 // Electron mede em mícrons; 96 px por polegada. Altura = o tamanho do cupom (bobina não tem fim).
 function tamanhoDaPagina(bobina, alturaPx) {
   if (bobina === "A4") return "A4";
-  const largura = Number(bobina) * 1000;
+  // Largura que a cabeça IMPRIME, não a do papel: bobina 80 imprime 72 mm, a 58 imprime 48 mm.
+  // Com a página de 80 mm o lado direito caía fora da cabeça e cortava os valores (Elgin i7, 04/12/2026).
+  const largura = (bobina === "58" ? 48 : 72) * 1000;
   const altura = Math.max(Math.ceil(((Number(alturaPx) || 0) * 25400) / 96) + 5000, 50000);
   return { width: largura, height: altura };
 }
