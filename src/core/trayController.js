@@ -105,7 +105,7 @@ function createTrayController(options = {}) {
                 click: () => onOpenPrinterTester?.(),
             },
             {
-                label: "📏 Perguntar o papel de novo (58/80/A4)",
+                label: "📏 Perguntar o papel de novo (58/80/A4, ou se cortar)",
                 click: () => require("./bobina").esquecerTodas(),
                 toolTip: "Na próxima impressão, o Prayer pergunta o papel de cada impressora outra vez",
             },
