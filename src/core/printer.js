@@ -4,7 +4,7 @@ const { listarImpressoras } = require("../utils/sistema");
 const { createWindowHTML } = require("../utils/janela");
 const { logger } = require("./logger");
 const { getPrinters } = require("../helpers/impressoras");
-const { bobinaDa, tamanhoDaPagina } = require("./bobina");
+const { bobinaDa, tamanhoDaPagina, larguraMm } = require("./bobina");
 
 // Driver "Texto genérico" não desenha HTML: só arranca o texto e sai embolado (teste 02/12/2026).
 // Recusando, o ClickERP manda o modelo simples (texto), que sai alinhado nessa impressora.
@@ -35,8 +35,11 @@ async function imprimirHTML(dados) {
     win.webContents.on("did-finish-load", async () => {
       // Papel forçado (58/80 mm ou A4): o cupom ocupa a bobina inteira mesmo com driver que diz A4.
       const bobina = bobinaDa(impressora);
-      // Na bobina o cupom ocupa a largura toda (o CSS do ClickERP limita a 48 mm, a faixa segura sem saber o papel).
-      if (bobina !== "A4") await win.webContents.insertCSS("body{max-width:none!important;margin:0 auto!important}").catch(() => {});
+      // Na bobina o DESENHO fica na largura que a cabeça imprime, encostado à esquerda. Só o tamanho da página
+      // não bastava: o driver da POS-80C (AJ, 05/12/2026) ignora o pageSize, usa o papel dele de 80 mm e o
+      // cupom saía cortado à direita até na opção "64".
+      const mm = larguraMm(bobina);
+      if (mm) await win.webContents.insertCSS(`html,body{width:${mm}mm!important;max-width:${mm}mm!important;margin:0!important;overflow:hidden!important}`).catch(() => {});
       const altura = await win.webContents.executeJavaScript("document.documentElement.scrollHeight").catch(() => 0);
       win.webContents.print({
         silent: true,

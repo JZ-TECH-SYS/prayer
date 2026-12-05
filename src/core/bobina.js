@@ -62,15 +62,20 @@ function esquecerTodas() {
   gravar({ __perguntar: true });
 }
 
+// Largura que o cupom pode ocupar, em mm (A4 = null: segue a folha).
+function larguraMm(bobina) {
+  return bobina === "A4" ? null : LARGURA_MM[bobina] || 72;
+}
+
 // Electron mede em mícrons; 96 px por polegada. Altura = o tamanho do cupom (bobina não tem fim).
 function tamanhoDaPagina(bobina, alturaPx) {
   if (bobina === "A4") return "A4";
   // Largura que a cabeça IMPRIME, não a do papel: bobina 80 imprime 72 mm, a 58 imprime 48 mm.
   // Com a página de 80 mm o lado direito caía fora da cabeça e cortava os valores (Elgin i7, 04/12/2026).
   // Impressora que imprime ainda menos (AJ) usa a opção "64".
-  const largura = (LARGURA_MM[bobina] || 72) * 1000;
+  const largura = larguraMm(bobina) * 1000;
   const altura = Math.max(Math.ceil(((Number(alturaPx) || 0) * 25400) / 96) + 5000, 50000);
   return { width: largura, height: altura };
 }
 
-module.exports = { palpitePeloNome, precisaPerguntar, bobinaDa, esquecerTodas, tamanhoDaPagina };
+module.exports = { larguraMm, palpitePeloNome, precisaPerguntar, bobinaDa, esquecerTodas, tamanhoDaPagina };
