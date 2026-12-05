@@ -83,11 +83,8 @@ function createUpdateManager(options = {}) {
 
         updateState({ checking: true });
 
-        if (manual) {
-            return autoUpdater.checkForUpdates();
-        }
-
-        return autoUpdater.checkForUpdatesAndNotify();
+        // Sem "AndNotify": ela soltava a notificação do Windows a cada versão baixada.
+        return autoUpdater.checkForUpdates();
     }
 
     function installUpdate() {

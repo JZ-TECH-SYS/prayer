@@ -104,6 +104,12 @@ ws.send(JSON.stringify({
 > - A ação `imprimir` aceita qualquer payload RAW compatível com a impressora alvo.
 > - A ação `imprimirHTML` renderiza HTML/CSS usando Chromium — ajuste a largura para impressoras térmicas.
 
+## 📝 Novidades da 1.0.12 (05/12/2026)
+
+- **"Perguntar o papel de novo" pergunta de verdade**: antes, impressora com 58/80 no nome (POS-58) nunca perguntava. Agora pergunta na próxima impressão, com o palpite marcado, e mostra o aviso "Pronto" ao clicar.
+- **Atualização a cada 5 min** (era 15), **calada**: sem balão nem notificação do Windows. Balão só quando alguém clica em buscar atualização.
+- Pedir a lista de impressoras não segura mais a instalação: só impressão conta como "ocupado" (instala depois de 5 min sem imprimir).
+
 ## 📝 Novidades da 1.0.11 (05/12/2026) — "instala e esquece"
 
 - **Reabre sozinho**: uma tarefa do Windows (`PrayerApp-Vigia`) abre o Prayer a cada 2 min se ele fechou ou travou. Quem clicou **Sair** (com a confirmação) fica fechado até o próximo login do Windows.
