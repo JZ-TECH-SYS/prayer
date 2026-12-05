@@ -8,6 +8,7 @@ const iconv = require("iconv-lite");
 const { print } = require("pdf-to-printer");
 const { logger, getLogDir } = require("../core/logger");
 const { resolvePrinter, snapshotPrinters } = require("../helpers/impressoras");
+const { naoServeParaCupom } = require("../helpers/tipoImpressora");
 function criarArquivoTemporario(buffer, ext, contextoLog) {
   const erros = [];
   const baseLogDir =
@@ -162,6 +163,11 @@ async function imprimirTexto(dados) {
   if (!alvo || !(alvo.sharePath || alvo.queueName)) {
     logger.error("Impressora não localizada", { impressora, alvo });
     return { status: "error", message: "Impressora não localizada" };
+  }
+  // Cupom em bytes numa laser/jato de tinta não sai e ninguém sabe por quê (HP Laser, Aparecida 02/12/2026).
+  if (alvo.meta && naoServeParaCupom(alvo.meta)) {
+    logger.warn("Cupom recusado: impressora de folha", { impressora, driver: alvo.meta.DriverName });
+    return { status: "error", message: `"${alvo.queueName}" é impressora de folha, não de cupom. No ClickERP, escolha a impressora térmica (a de bobina).` };
   }
 
   // Térmicas (ELGIN/Epson) vêm de fábrica em CP850: em UTF-8 o "ç" saía como "Ã§".

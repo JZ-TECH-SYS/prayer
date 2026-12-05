@@ -10,5 +10,6 @@ assert.strictEqual(palpitePeloNome("HP LaserJet 1580"), null); // 1580 não é b
 assert.strictEqual(palpitePeloNome("Microsoft Print to PDF"), null);
 assert.deepStrictEqual(tamanhoDaPagina("80", 960), { width: 72000, height: 259000 });
 assert.deepStrictEqual(tamanhoDaPagina("58", 10), { width: 48000, height: 50000 });
+assert.deepStrictEqual(tamanhoDaPagina("64", 10), { width: 64000, height: 50000 });
 assert.strictEqual(tamanhoDaPagina("A4", 999), "A4");
 console.log("bobina: ok");

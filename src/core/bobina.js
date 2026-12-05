@@ -5,7 +5,9 @@
 const fs = require("fs");
 const path = require("path");
 
-const OPCOES = ["58", "80", "A4"];
+// "64" = bobina 80 numa impressora que imprime menos que 72 mm (AJ, 05/12/2026): sem ela o cupom corta a direita.
+const OPCOES = ["58", "80", "64", "A4"];
+const LARGURA_MM = { "58": 48, "80": 72, "64": 64 };
 
 function palpitePeloNome(nome) {
   const m = String(nome || "").match(/(?:^|\D)(58|80)(?:\s*mm)?(?:\D|$)/i);
@@ -29,12 +31,12 @@ function perguntar(impressora) {
   const { dialog } = require("electron");
   const i = dialog.showMessageBoxSync({
     type: "question",
-    buttons: ["Bobina 58 mm (estreita)", "Bobina 80 mm (larga)", "Folha A4"],
+    buttons: ["Bobina 58 mm (estreita)", "Bobina 80 mm (larga)", "Bobina 80 mm que corta a direita", "Folha A4"],
     defaultId: 1,
     cancelId: 1,
     title: "Qual é o papel desta impressora?",
     message: `Qual é o papel da impressora "${impressora}"?`,
-    detail: "O Prayer pergunta só desta vez e guarda. Para mudar depois: ícone do Prayer → Perguntar o papel de novo.",
+    detail: "O Prayer pergunta só desta vez e guarda. Se o cupom da bobina 80 sair cortado do lado direito, escolha \"Bobina 80 mm que corta a direita\". Para mudar depois: ícone do Prayer → Perguntar o papel de novo.",
   });
   return OPCOES[i] || "80";
 }
@@ -57,7 +59,8 @@ function tamanhoDaPagina(bobina, alturaPx) {
   if (bobina === "A4") return "A4";
   // Largura que a cabeça IMPRIME, não a do papel: bobina 80 imprime 72 mm, a 58 imprime 48 mm.
   // Com a página de 80 mm o lado direito caía fora da cabeça e cortava os valores (Elgin i7, 04/12/2026).
-  const largura = (bobina === "58" ? 48 : 72) * 1000;
+  // Impressora que imprime ainda menos (AJ) usa a opção "64".
+  const largura = (LARGURA_MM[bobina] || 72) * 1000;
   const altura = Math.max(Math.ceil(((Number(alturaPx) || 0) * 25400) / 96) + 5000, 50000);
   return { width: largura, height: altura };
 }

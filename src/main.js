@@ -7,6 +7,8 @@ const { openPrinterTester } = require("./core/printerTester");
 const { createTrayController } = require("./core/trayController");
 const { createUpdateManager } = require("./core/updateManager");
 const { deveInstalar, getUltimaImpressao } = require("./core/printer");
+const vigia = require("./core/vigia");
+const { testeDoPrimeiroUso } = require("./core/primeiroUso");
 
 let webSocketServerRunning = false;
 let lastDownloadedUpdate = null;
@@ -86,6 +88,12 @@ function instalarQuandoParado(info) {
   setTimeout(() => instalarQuandoParado(info), 5 * 60 * 1000);
 }
 
+// Clicou "Sair": o vigia não reabre até o próximo login do Windows.
+if (vigia.deveFicarFechado(app.getPath("userData"), process.argv)) {
+  app.quit();
+  return;
+}
+
 // Garantir instância única
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
@@ -99,12 +107,18 @@ app.whenReady().then(() => {
   // Mesmo padrão do jv-printer e do gerenciador-myzap (path + --autostart + enabled).
   if (!isDev) app.setLoginItemSettings({ openAtLogin: true, enabled: true, path: process.execPath, args: ["--autostart"] });
 
+  // Reabre sozinho se fechar ou travar (tarefa do Windows a cada 2 min). Só no instalado.
+  if (!isDev) vigia.instalarVigia(process.execPath, logger);
+
   trayController.init();
   logger.info("🚀 Prayer System iniciado - Tray criado com ícones");
 
   webSocketServerRunning = startWebSocketServer();
   trayController.setServerRunning(webSocketServerRunning);
   logger.info("📊 Status do tray atualizado");
+
+  // Depois de instalar: imprime "Prayer funcionando" na térmica, uma vez só.
+  setTimeout(() => testeDoPrimeiroUso(app.getPath("userData"), logger), 8000);
 
   updateManager.init();
   trayController.setUpdateState(updateManager.getState());
@@ -195,6 +209,7 @@ function handleQuitRequest() {
     detail: "Com ele fechado, o ClickERP não imprime comprovantes nem etiquetas.",
   });
   if (escolha !== 1) return;
+  vigia.marcarSaida(app.getPath("userData"));
   logger.info("❌ Encerrando aplicação via menu do tray");
   showTrayNotification("👋 Até logo!", "Prayer System foi encerrado");
   setTimeout(() => {

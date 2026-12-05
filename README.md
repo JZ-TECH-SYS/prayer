@@ -104,6 +104,17 @@ ws.send(JSON.stringify({
 > - A ação `imprimir` aceita qualquer payload RAW compatível com a impressora alvo.
 > - A ação `imprimirHTML` renderiza HTML/CSS usando Chromium — ajuste a largura para impressoras térmicas.
 
+## 📝 Novidades da 1.0.11 (05/12/2026) — "instala e esquece"
+
+- **Reabre sozinho**: uma tarefa do Windows (`PrayerApp-Vigia`) abre o Prayer a cada 2 min se ele fechou ou travou. Quem clicou **Sair** (com a confirmação) fica fechado até o próximo login do Windows.
+- **Bobina 80 que corta a direita**: nova opção no papel (64 mm de área). Para impressoras de 80 que imprimem menos que 72 mm. Trocar em: ícone do Prayer → Perguntar o papel de novo.
+- **Teste do 1º uso**: depois de instalar, imprime "PRAYER FUNCIONANDO - OK" na térmica (só se houver uma térmica; PC que já usava o Prayer não imprime ao atualizar).
+- **Impressora de folha recusada para cupom**: cupom em bytes mandado a uma laser/jato de tinta/PDF volta com a mensagem "é impressora de folha, não de cupom" em vez de sumir.
+- **Térmicas primeiro** na lista de impressoras que o ClickERP recebe.
+- Já existia (não mudou): busca atualização 4 s depois de abrir, e "Sair" pede confirmação.
+- Impressora desligada ou sem papel: o próprio Windows guarda o cupom na fila e imprime quando ela volta; o Prayer não faz fila própria (imprimiria em dobro).
+- Testes: `node src/core/bobina.test.js`, `node src/core/vigia.test.js`, `node src/helpers/tipoImpressora.test.js`.
+
 ## 📝 Novidades da 1.0.8 (02/12/2026)
 
 - **Sem balões a cada tela**: "Cliente conectado/desconectado" vai só para o registro.

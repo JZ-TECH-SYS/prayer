@@ -68,6 +68,13 @@ async function listarImpressoras() {
       nomes = stdout.split("\n").map(l => l.trim()).filter(l => l && l !== "printer");
     }
 
+    // Térmicas primeiro: a lista do ClickERP já abre na impressora de cupom.
+    const { ehTermica } = require("../helpers/tipoImpressora");
+    let drivers = {};
+    try { drivers = Object.fromEntries(require("../helpers/impressoras").getPrinters().map((p) => [p.Name, p])); } catch { /* só pelo nome */ }
+    const termica = (n) => ehTermica(drivers[n] || { Name: n });
+    nomes.sort((a, b) => termica(b) - termica(a));
+
     logger.info("Listagem de impressoras concluída com sucesso", {
       totalEncontradas: nomes.length,
       impressoras: nomes.slice(0, 5), // primeiras 5 para não poluir o log
