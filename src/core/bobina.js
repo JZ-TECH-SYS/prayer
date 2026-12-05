@@ -27,31 +27,39 @@ function gravar(mapa) {
   try { fs.writeFileSync(arquivo(), JSON.stringify(mapa, null, 2)); } catch { /* sem gravar: pergunta de novo da próxima vez */ }
 }
 
-function perguntar(impressora) {
+function perguntar(impressora, palpite) {
   const { dialog } = require("electron");
+  const padrao = Math.max(OPCOES.indexOf(palpite || "80"), 0);
   const i = dialog.showMessageBoxSync({
     type: "question",
     buttons: ["Bobina 58 mm (estreita)", "Bobina 80 mm (larga)", "Bobina 80 mm que corta a direita", "Folha A4"],
-    defaultId: 1,
-    cancelId: 1,
+    defaultId: padrao,
+    cancelId: padrao,
     title: "Qual é o papel desta impressora?",
     message: `Qual é o papel da impressora "${impressora}"?`,
     detail: "O Prayer pergunta só desta vez e guarda. Se o cupom da bobina 80 sair cortado do lado direito, escolha \"Bobina 80 mm que corta a direita\". Para mudar depois: ícone do Prayer → Perguntar o papel de novo.",
   });
-  return OPCOES[i] || "80";
+  return OPCOES[i] || OPCOES[padrao];
+}
+
+// Depois de "Perguntar o papel de novo" pergunta SEMPRE, mesmo com 58/80 no nome: antes o palpite
+// pelo nome respondia calado e a loja nunca conseguia escolher "corta a direita" (05/12/2026).
+function precisaPerguntar(mapa, impressora) {
+  return !!mapa.__perguntar || !palpitePeloNome(impressora);
 }
 
 function bobinaDa(impressora) {
   const mapa = ler();
   if (OPCOES.includes(mapa[impressora])) return mapa[impressora];
-  const b = palpitePeloNome(impressora) || perguntar(impressora);
+  const palpite = palpitePeloNome(impressora);
+  const b = precisaPerguntar(mapa, impressora) ? perguntar(impressora, palpite) : palpite;
   mapa[impressora] = b;
   gravar(mapa);
   return b;
 }
 
 function esquecerTodas() {
-  gravar({});
+  gravar({ __perguntar: true });
 }
 
 // Electron mede em mícrons; 96 px por polegada. Altura = o tamanho do cupom (bobina não tem fim).
@@ -65,4 +73,4 @@ function tamanhoDaPagina(bobina, alturaPx) {
   return { width: largura, height: altura };
 }
 
-module.exports = { palpitePeloNome, bobinaDa, esquecerTodas, tamanhoDaPagina };
+module.exports = { palpitePeloNome, precisaPerguntar, bobinaDa, esquecerTodas, tamanhoDaPagina };
