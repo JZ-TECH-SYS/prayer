@@ -97,7 +97,8 @@ function deveInstalar(agora, ultima) {
 }
 
 async function gerenciarAcaoImpressao(dados) {
-  ultimaImpressao = Date.now();
+  // Só impressão conta como "ocupado": pedir a lista de impressoras não segura a atualização.
+  if (dados.acao !== "todasImpressoras") ultimaImpressao = Date.now();
   switch (dados.acao) {
     case "todasImpressoras":
       logger.info("Solicitação de listagem de impressoras", {

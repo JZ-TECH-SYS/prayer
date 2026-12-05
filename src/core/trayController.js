@@ -106,7 +106,11 @@ function createTrayController(options = {}) {
             },
             {
                 label: "📏 Perguntar o papel de novo (58/80/A4, ou se cortar)",
-                click: () => require("./bobina").esquecerTodas(),
+                click: () => {
+                    require("./bobina").esquecerTodas();
+                    // Sem este aviso o clique parecia não fazer nada (05/12/2026).
+                    try { tray.displayBalloon({ title: "Papel da impressora", content: "Pronto: na próxima impressão o Prayer pergunta o papel de novo." }); } catch { /* sem balão no Windows */ }
+                },
                 toolTip: "Na próxima impressão, o Prayer pergunta o papel de cada impressora outra vez",
             },
             {

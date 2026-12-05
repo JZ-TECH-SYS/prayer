@@ -13,6 +13,8 @@ const { testeDoPrimeiroUso } = require("./core/primeiroUso");
 let webSocketServerRunning = false;
 let lastDownloadedUpdate = null;
 let esperandoParaInstalar = false;
+// Busca automática (a cada 5 min) é calada: balão só quando a loja clica em buscar (05/12/2026).
+let buscaManual = false;
 
 const isDev = !app.isPackaged;
 const appVersion = app.getVersion();
@@ -51,22 +53,24 @@ updateManager.on("state", (state) => {
 });
 
 updateManager.on("checking", () => {
-  showTrayNotification("🔍 Buscando atualização", "Verificando versão mais recente no GitHub");
+  if (buscaManual) showTrayNotification("🔍 Buscando atualização", "Verificando versão mais recente no GitHub");
 });
 
 updateManager.on("update-available", (info) => {
   logger.info("⬇️ Atualização disponível", info);
-  showTrayNotification("⬇️ Atualização encontrada", `Versão ${info.version} será baixada em segundo plano`);
+  if (buscaManual) showTrayNotification("⬇️ Atualização encontrada", `Versão ${info.version} será baixada em segundo plano`);
 });
 
 updateManager.on("update-not-available", () => {
   logger.info("✅ Nenhuma atualização disponível");
-  showTrayNotification("✅ Você está atualizado", `Versão atual: ${appVersion}`);
+  if (buscaManual) showTrayNotification("✅ Você está atualizado", `Versão atual: ${appVersion}`);
+  buscaManual = false;
 });
 
 updateManager.on("error", (error) => {
   logger.error("❌ Erro no auto-update", { error });
-  showTrayNotification("❌ Falha no update", error?.message || "Erro desconhecido");
+  if (buscaManual) showTrayNotification("❌ Falha no update", error?.message || "Erro desconhecido");
+  buscaManual = false;
 });
 
 updateManager.on("update-downloaded", (info) => {
@@ -75,7 +79,8 @@ updateManager.on("update-downloaded", (info) => {
   // um laço só: a busca de hora em hora pode avisar de novo a mesma atualização já baixada
   if (esperandoParaInstalar) return;
   esperandoParaInstalar = true;
-  showTrayNotification("✅ Atualização pronta", "Será instalada sozinha quando ninguém estiver imprimindo");
+  if (buscaManual) showTrayNotification("✅ Atualização pronta", "Será instalada sozinha quando ninguém estiver imprimindo");
+  buscaManual = false;
   instalarQuandoParado(info);
 });
 
@@ -129,12 +134,12 @@ app.whenReady().then(() => {
         .checkForUpdates()
         .catch((error) => logger.error("❌ Falha ao buscar atualização automática", { error }));
     }, 4000);
-    // Loja deixa o PC ligado dias seguidos: procura de novo a cada 15 min.
+    // Loja deixa o PC ligado dias seguidos: procura de novo a cada 5 min (era 15; 05/12/2026).
     setInterval(() => {
       updateManager
         .checkForUpdates()
         .catch((error) => logger.error("❌ Falha ao buscar atualização automática", { error }));
-    }, 15 * 60 * 1000);
+    }, 5 * 60 * 1000);
   }
 });
 
@@ -178,6 +183,7 @@ function handleManualUpdateCheck() {
     return;
   }
 
+  buscaManual = true;
   updateManager
     .checkForUpdates({ manual: true })
     .catch((error) => {
