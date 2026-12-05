@@ -5,9 +5,10 @@
 const fs = require("fs");
 const path = require("path");
 
-// "64" = bobina 80 numa impressora que imprime menos que 72 mm (AJ, 05/12/2026): sem ela o cupom corta a direita.
+// "64" (nome antigo, guardado nas lojas) = bobina 80 que corta: 54 mm. A POS-80C da AJ empurra o desenho ~12 mm
+// para a direita e só cabem ~57 mm (medido na foto do cupom, 05/12/2026); 64 ainda cortava.
 const OPCOES = ["58", "80", "64", "A4"];
-const LARGURA_MM = { "58": 48, "80": 72, "64": 64 };
+const LARGURA_MM = { "58": 48, "80": 72, "64": 54 };
 
 function palpitePeloNome(nome) {
   const m = String(nome || "").match(/(?:^|\D)(58|80)(?:\s*mm)?(?:\D|$)/i);
