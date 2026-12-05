@@ -9,6 +9,9 @@ Desktop agent em Electron para orquestrar impressões locais via WebSocket e uti
 - **Ferramentas visuais**: log viewer e printer tester com tema escuro, agora carregando CSS/JS dedicados em `src/assets/css` e `src/assets/js`.
 - **Auto-update**: `electron-updater` configurado para consumir releases do repositório `JZ-TECH-SYS/prayer`, garantindo que o instalador gerado pelo `electron-builder` corresponda ao nome esperado pelo atualizador.
 - **Logs estruturados**: toda a telemetria é gravada em `%TEMP%/prayer` via `src/core/logger.js`, utilizada pelo tray e log viewer.
+- **Instala e esquece** (1.0.11/1.0.12): abre com o Windows, reabre sozinho se fechar ou travar (tarefa `PrayerApp-Vigia`, a cada 2 min), atualiza calado (busca a cada 5 min, instala depois de 5 min sem imprimir) e imprime "PRAYER FUNCIONANDO - OK" depois de instalar.
+- **Papel por impressora**: bobina 58, bobina 80, "80 que corta a direita" (64 mm) ou A4; palpite pelo nome e pergunta 1 vez. Trocar: ícone → Perguntar o papel de novo.
+- **Proteções**: cupom em bytes recusado em impressora de folha/PDF; térmicas primeiro na lista; driver "Texto genérico" recebe o modelo simples.
 
 ## 🧱 Estrutura em destaque
 
@@ -19,6 +22,12 @@ src/
 │  ├─ trayController.js   # Menu/bandeja desacoplado
 │  ├─ updateManager.js    # Wrapper do electron-updater
 │  ├─ logger.js | socket.js | notificacao.js | printer*.js ...
+│  ├─ bobina.js           # Papel de cada impressora e tamanho da página
+│  ├─ vigia.js            # Tarefa do Windows que reabre o Prayer
+│  ├─ primeiroUso.js      # Cupom "Prayer funcionando" depois de instalar
+├─ helpers/
+│  ├─ impressoras.js      # Lista/resolve impressoras do Windows
+│  ├─ tipoImpressora.js   # Térmica × folha × virtual
 ├─ assets/
 │  ├─ html/printerTester.html
 │  ├─ css/printerTester.css
