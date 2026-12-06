@@ -17,6 +17,30 @@ function driverSoTexto(impressora) {
   }
 }
 
+// Quantas partes o cupom tem e como mostrar só uma delas (as vias se separam por .corte).
+const JS_PARTES = `(() => {
+  const cortes = [...document.querySelectorAll(".corte")];
+  if (!cortes.length) return 1;
+  const filhos = [...document.body.childNodes];
+  const partes = [[]];
+  for (const n of filhos) {
+    if (n.nodeType === 1 && n.classList.contains("corte")) partes.push([]);
+    else partes[partes.length - 1].push(n);
+  }
+  window.__mostrarParte = (i) => {
+    document.body.replaceChildren(...partes[i]);
+  };
+  return partes.length;
+})()`;
+const JS_ALTURA = "Math.ceil(document.body.getBoundingClientRect().height)";
+
+function imprimirPagina(win, impressora, pageSize) {
+  return new Promise((ok) => {
+    win.webContents.print({ silent: true, printBackground: true, deviceName: impressora, pageSize, margins: { marginType: "none" } },
+      (success, err) => ok([success, err]));
+  });
+}
+
 async function imprimirHTML(dados) {
   const { impressora, msg } = dados;
   if (driverSoTexto(impressora)) {
@@ -40,16 +64,18 @@ async function imprimirHTML(dados) {
       // cupom saía cortado à direita até na opção "64".
       const mm = larguraMm(bobina);
       if (mm) await win.webContents.insertCSS(`html,body{width:${mm}mm!important;max-width:${mm}mm!important;margin:0!important;overflow:hidden!important}`).catch(() => {});
-      const altura = await win.webContents.executeJavaScript("document.documentElement.scrollHeight").catch(() => 0);
-      win.webContents.print({
-        silent: true,
-        printBackground: true,
-        deviceName: impressora,
-        pageSize: tamanhoDaPagina(bobina, altura),
-        margins: {
-          marginType: 'none'
-        }
-      }, (success, err) => {
+      // Cada via (separada por <div class="corte">) sai numa impressão própria: a guilhotina corta entre elas
+      // (Karen, Raissa, 06/12/2026). A4 segue inteiro, como sempre.
+      const partes = bobina === "A4" ? 1 : await win.webContents.executeJavaScript(JS_PARTES).catch(() => 1);
+      let success = true;
+      let err = null;
+      for (let p = 0; p < partes && success; p++) {
+        if (partes > 1) await win.webContents.executeJavaScript(`window.__mostrarParte(${p})`).catch(() => {});
+        // A altura do CONTEÚDO: a da janela (1000 px) gastava papel em branco no fim (06/12/2026).
+        const altura = await win.webContents.executeJavaScript(JS_ALTURA).catch(() => 0);
+        [success, err] = await imprimirPagina(win, impressora, tamanhoDaPagina(bobina, altura));
+      }
+      {
         if (!success) erro(`Erro ao imprimir: ${err}`);
         logger[success ? 'info' : 'error']("Impressão HTML finalizada", {
           impressora,
@@ -64,7 +90,7 @@ async function imprimirHTML(dados) {
           message: success ? "Impresso!" : err,
           acao: "imprimirHTML"
         }));
-      });
+      }
     });
   });
 }

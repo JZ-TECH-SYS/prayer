@@ -114,6 +114,17 @@ function createTrayController(options = {}) {
                 toolTip: "Na próxima impressão, o Prayer pergunta o papel de cada impressora outra vez",
             },
             {
+                // A régua (06/12/2026): a loja diz o último número inteiro que saiu e a largura do "80 que corta" é acertada por ele.
+                label: "📐 Imprimir régua (50 a 64 mm)",
+                submenu: (() => {
+                    let nomes = [];
+                    try { nomes = require("../helpers/impressoras").getPrinters().map((p) => p.Name); } catch { /* sem lista */ }
+                    return nomes.length
+                        ? nomes.map((n) => ({ label: n, click: () => require("./regua").imprimirRegua(n) }))
+                        : [{ label: "Nenhuma impressora encontrada", enabled: false }];
+                })(),
+            },
+            {
                 label: "📁 Pasta de Logs",
                 click: () => onOpenLogFolder?.(),
             },
@@ -135,7 +146,7 @@ function createTrayController(options = {}) {
         }
 
         if (state.update.checking) {
-            return "🔄 Buscando atualizações...";
+            return `🔄 v${appVersion} — buscando atualizações...`;
         }
 
         return `🆕 Versão atual v${appVersion}`;
