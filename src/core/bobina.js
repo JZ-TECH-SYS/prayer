@@ -29,9 +29,18 @@ function gravar(mapa) {
 }
 
 function perguntar(impressora, palpite) {
-  const { dialog } = require("electron");
+  const { dialog, BrowserWindow } = require("electron");
   const padrao = Math.max(OPCOES.indexOf(palpite || "80"), 0);
-  const i = dialog.showMessageBoxSync({
+  // Sem janela-mãe a pergunta abria ATRÁS do navegador e a loja não via (05/12/2026): uma janela
+  // minúscula, sempre por cima e em foco, segura a pergunta na frente de tudo.
+  let mae = null;
+  try {
+    mae = new BrowserWindow({ width: 1, height: 1, frame: false, transparent: true, skipTaskbar: true, alwaysOnTop: true, show: false });
+    mae.setAlwaysOnTop(true, "screen-saver");
+    mae.show();
+    mae.focus();
+  } catch { mae = null; }
+  const opcoes = {
     type: "question",
     buttons: ["Bobina 58 mm (estreita)", "Bobina 80 mm (larga)", "Bobina 80 mm que corta a direita", "Folha A4"],
     defaultId: padrao,
@@ -39,7 +48,9 @@ function perguntar(impressora, palpite) {
     title: "Qual é o papel desta impressora?",
     message: `Qual é o papel da impressora "${impressora}"?`,
     detail: "O Prayer pergunta só desta vez e guarda. Se o cupom da bobina 80 sair cortado do lado direito, escolha \"Bobina 80 mm que corta a direita\". Para mudar depois: ícone do Prayer → Perguntar o papel de novo.",
-  });
+  };
+  const i = mae ? dialog.showMessageBoxSync(mae, opcoes) : dialog.showMessageBoxSync(opcoes);
+  try { mae?.destroy(); } catch { /* já fechada */ }
   return OPCOES[i] || OPCOES[padrao];
 }
 
