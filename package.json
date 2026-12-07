@@ -1,6 +1,6 @@
 {
   "name": "prayer",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "description": "Gerenciador de Impressão Via Socket",
   "main": "./src/main.js",
   "scripts": {
