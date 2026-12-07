@@ -13,6 +13,7 @@ function createTrayController(options = {}) {
         onShowAbout,
         onQuit,
         onRequestUpdate,
+        onUpdateNow,
         onInstallUpdate,
     } = options;
 
@@ -75,6 +76,12 @@ function createTrayController(options = {}) {
                 toolTip: state.update.ready
                     ? "Instalar atualização disponível"
                     : "Clique para buscar atualizações",
+            },
+            {
+                label: "⬇️ Atualizar agora",
+                click: () => onUpdateNow?.(),
+                enabled: !state.update.checking,
+                toolTip: "Procura a versão nova e instala na hora (o Prayer reabre sozinho)",
             },
             { type: "separator" },
             {

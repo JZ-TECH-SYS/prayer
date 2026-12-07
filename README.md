@@ -115,6 +115,8 @@ ws.send(JSON.stringify({
 
 ## 📝 Novidades da 1.0.17 (07/12/2026)
 
+- **"⬇️ Atualizar agora" no menu do ícone**: procura a versão nova, baixa e instala na hora (o Prayer reabre sozinho). Sem versão nova, avisa "Você está atualizado". Antes a loja tinha de esperar 5 min sem imprimir ou fechar e abrir o Prayer. Pedido do Jean.
+
 - **Pé do comprovante não some mais em notebook**: em tela pequena o Windows encolhe a janela e a foto de cada pedaço vinha menor; o Prayer avançava o pedaço inteiro e pulava o fim (quadro da via e assinatura — Street). Agora avança pelo que a foto trouxe, em pedaços de 400 pontos.
 
 ## 📝 Novidades da 1.0.16 (07/12/2026)
