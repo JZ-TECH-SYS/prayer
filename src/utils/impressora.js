@@ -171,7 +171,8 @@ async function imprimirTexto(dados) {
   }
 
   // Térmicas (ELGIN/Epson) vêm de fábrica em CP850: em UTF-8 o "ç" saía como "Ã§".
-  const buffer = iconv.encode(msg, "CP850");
+  // ESC t 2 escolhe a tabela 850 na impressora: sem ele a Epson da Karen usou outra e "ação" saiu "a‡Æo" (07/12/2026).
+  const buffer = Buffer.concat([Buffer.from([0x1b, 0x74, 0x02]), iconv.encode(msg, "CP850")]);
   const filePath = criarArquivoTemporario(buffer, "txt", { tipo: "RAW" });
   if (!filePath) {
     return {
@@ -291,7 +292,21 @@ function enviarRawParaFila(fila, arquivo) {
   });
 }
 
+// Bytes já prontos (o cupom em imagem ESC/POS) direto na fila, pelo mesmo caminho do texto RAW.
+async function enviarBytesRaw(impressora, buffer) {
+  const alvo = resolvePrinter(impressora);
+  if (!alvo || !alvo.queueName) throw new Error("Impressora (fila) não encontrada");
+  const arquivo = criarArquivoTemporario(buffer, "bin", { tipo: "RAW IMAGEM" });
+  if (!arquivo) throw new Error("Falha ao criar arquivo temporário (imagem)");
+  try {
+    return await enviarRawParaFila(alvo.queueName, arquivo);
+  } finally {
+    apagar(arquivo);
+  }
+}
+
 module.exports = {
   imprimirTexto,
   imprimirCuponTermica,
+  enviarBytesRaw,
 };

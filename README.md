@@ -111,7 +111,16 @@ ws.send(JSON.stringify({
 > **Dicas**
 >
 > - A ação `imprimir` aceita qualquer payload RAW compatível com a impressora alvo.
-> - A ação `imprimirHTML` renderiza HTML/CSS usando Chromium — ajuste a largura para impressoras térmicas.
+> - A ação `imprimirHTML` renderiza HTML/CSS usando Chromium. Na **bobina** (58, 80 ou "80 que corta") cada via (separada por `<div class="corte">`) vira uma **imagem ESC/POS** em preto puro, na largura da cabeça, enviada RAW pela fila — sem papel sobrando e funcionando até com driver "Texto genérico" (`src/core/raster.js`, teste `node src/core/raster.check.js`). Se a fila recusar, volta ao caminho antigo (impressão pelo driver). A4 segue pelo driver.
+
+## 📝 Novidades da 1.0.16 (07/12/2026)
+
+- **Comprovante sem papel sobrando**: o Chromium encolhe a página ao imprimir (67% na bobina 58, 73% na 80) e o Prayer pedia o papel do tamanho de antes — sobravam 23 a 34 mm em branco por via (Karen, Epson TM-T20). Agora cada via vai como imagem ESC/POS do tamanho exato.
+- **Preto forte, sem pontilhado**: a imagem é só preto puro ou branco puro (a térmica não tem cinza; borda suavizada e faixa cinza viravam pontinhos — Lucimar).
+- **As 2 vias saem**, com corte entre elas na impressora com guilhotina; valores alinhados com os nomes.
+- **Driver "Texto genérico" também imprime o modelo bonito** (antes recusava e o ClickERP mandava o simples).
+- **Acentos na página de teste e no texto RAW**: manda `ESC t 2` (tabela 850) antes do texto — a Epson saía "a‡Æo".
+- O registro anota vias, mm de papel de cada via e bytes enviados.
 
 ## 📝 Novidades da 1.0.12 (05/12/2026)
 

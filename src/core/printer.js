@@ -1,5 +1,7 @@
+const { BrowserWindow } = require("electron");
 const { erro } = require("./notificacao");
-const { imprimirTexto, imprimirCuponTermica } = require("../utils/impressora");
+const { imprimirTexto, imprimirCuponTermica, enviarBytesRaw } = require("../utils/impressora");
+const { pontosDa, viaEmEscPos } = require("./raster");
 const { listarImpressoras } = require("../utils/sistema");
 const { createWindowHTML } = require("../utils/janela");
 const { logger } = require("./logger");
@@ -34,6 +36,48 @@ const JS_PARTES = `(() => {
 })()`;
 const JS_ALTURA = "Math.ceil(document.body.getBoundingClientRect().height)";
 
+const FATIA = 800; // pontos por foto: janela maior que a tela o Windows corta
+
+/**
+ * Bobina: cada via vira uma foto na largura exata da cabeça, em preto puro, e vai em ESC/POS pela fila RAW
+ * (ver raster.js). Devolve quantas vias e quantas linhas de ponto saíram, para o registro.
+ */
+async function imprimirComoImagem(html, impressora, bobina) {
+  const mm = larguraMm(bobina);
+  const pontos = pontosDa(mm);
+  const zoom = pontos / ((mm / 25.4) * 96);
+  const win = new BrowserWindow({ width: pontos, height: FATIA, show: false, useContentSize: true, webPreferences: { nodeIntegration: false } });
+  try {
+    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    win.webContents.setZoomFactor(zoom);
+    await win.webContents.insertCSS(`html,body{width:${mm}mm!important;max-width:${mm}mm!important;margin:0!important;overflow:hidden!important}`);
+    const partes = await win.webContents.executeJavaScript(JS_PARTES).catch(() => 1);
+    const vias = [];
+    for (let p = 0; p < partes; p++) {
+      if (partes > 1) await win.webContents.executeJavaScript(`window.__mostrarParte(${p})`);
+      const total = Math.ceil((await win.webContents.executeJavaScript(JS_ALTURA)) * zoom);
+      const linhas = [];
+      for (let off = 0; off < total; off += FATIA) {
+        await win.webContents.executeJavaScript(`document.body.style.transform="translateY(-${off / zoom}px)"`);
+        await new Promise((r) => setTimeout(r, 120)); // deixa pintar antes da foto
+        let foto = await win.webContents.capturePage();
+        if (foto.getSize().width !== pontos) foto = foto.resize({ width: pontos }); // tela com escala do Windows
+        const { height } = foto.getSize();
+        const bgra = foto.toBitmap();
+        const usar = Math.min(height, total - off);
+        linhas.push(bgra.subarray(0, usar * pontos * 4));
+      }
+      await win.webContents.executeJavaScript(`document.body.style.transform=""`);
+      const bgra = Buffer.concat(linhas);
+      vias.push(viaEmEscPos(bgra, pontos, bgra.length / (pontos * 4)));
+    }
+    const escritos = await enviarBytesRaw(impressora, Buffer.concat(vias.map((v) => v.bytes)));
+    return { vias: vias.length, linhasPorVia: vias.map((v) => v.linhas), mmPorVia: vias.map((v) => +(v.linhas / 8).toFixed(1)), pontos, bytes: escritos };
+  } finally {
+    win.destroy();
+  }
+}
+
 function imprimirPagina(win, impressora, pageSize) {
   return new Promise((ok) => {
     win.webContents.print({ silent: true, printBackground: true, deviceName: impressora, pageSize, margins: { marginType: "none" } },
@@ -43,6 +87,18 @@ function imprimirPagina(win, impressora, pageSize) {
 
 async function imprimirHTML(dados) {
   const { impressora, msg } = dados;
+  // Bobina: imagem ESC/POS (sem papel sobrando, preto puro). Vai RAW, então serve até no driver "Texto genérico".
+  // Se a fila recusar, segue o caminho antigo.
+  const bobinaAqui = bobinaDa(impressora);
+  if (bobinaAqui !== "A4") {
+    try {
+      const r = await imprimirComoImagem(msg, impressora, bobinaAqui);
+      logger.info("Impressão HTML finalizada", { impressora, success: true, bobina: bobinaAqui, metodo: "imagem ESC/POS", ...r });
+      return JSON.stringify({ status: "success", message: "Impresso!", acao: "imprimirHTML" });
+    } catch (e) {
+      logger.error("Imagem ESC/POS falhou; tentando pelo driver", { impressora, bobina: bobinaAqui, erro: e && e.message });
+    }
+  }
   if (driverSoTexto(impressora)) {
     logger.info("HTML recusado: impressora com driver só de texto", { impressora });
     return JSON.stringify({ status: "error", message: "Impressora com driver só de texto: use o modelo simples", acao: "imprimirHTML" });
