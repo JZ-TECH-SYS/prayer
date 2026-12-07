@@ -113,6 +113,12 @@ ws.send(JSON.stringify({
 > - A ação `imprimir` aceita qualquer payload RAW compatível com a impressora alvo.
 > - A ação `imprimirHTML` renderiza HTML/CSS usando Chromium. Na **bobina** (58, 80 ou "80 que corta") cada via (separada por `<div class="corte">`) vira uma **imagem ESC/POS** em preto puro, na largura da cabeça, enviada RAW pela fila — sem papel sobrando e funcionando até com driver "Texto genérico" (`src/core/raster.js`, teste `node src/core/raster.check.js`). Se a fila recusar, volta ao caminho antigo (impressão pelo driver). A4 segue pelo driver.
 
+## 📝 Novidades da 1.0.17 (07/12/2026)
+
+- **"⬇️ Atualizar agora" no menu do ícone**: procura a versão nova, baixa e instala na hora (o Prayer reabre sozinho). Sem versão nova, avisa "Você está atualizado". Antes a loja tinha de esperar 5 min sem imprimir ou fechar e abrir o Prayer. Pedido do Jean.
+
+- **Pé do comprovante não some mais em notebook**: em tela pequena o Windows encolhe a janela e a foto de cada pedaço vinha menor; o Prayer avançava o pedaço inteiro e pulava o fim (quadro da via e assinatura — Street). Agora avança pelo que a foto trouxe, em pedaços de 400 pontos.
+
 ## 📝 Novidades da 1.0.16 (07/12/2026)
 
 - **Comprovante sem papel sobrando**: o Chromium encolhe a página ao imprimir (67% na bobina 58, 73% na 80) e o Prayer pedia o papel do tamanho de antes — sobravam 23 a 34 mm em branco por via (Karen, Epson TM-T20). Agora cada via vai como imagem ESC/POS do tamanho exato.

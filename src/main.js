@@ -15,6 +15,8 @@ let lastDownloadedUpdate = null;
 let esperandoParaInstalar = false;
 // Busca automática (a cada 5 min) é calada: balão só quando a loja clica em buscar (05/12/2026).
 let buscaManual = false;
+// "Atualizar agora" (07/12/2026): instala assim que baixar, sem esperar 5 min sem impressão.
+let instalarAgora = false;
 
 const isDev = !app.isPackaged;
 const appVersion = app.getVersion();
@@ -42,6 +44,7 @@ const trayController = createTrayController({
   onShowAbout: () => showAboutDialog(),
   onQuit: () => handleQuitRequest(),
   onRequestUpdate: () => handleManualUpdateCheck(),
+  onUpdateNow: () => atualizarAgora(),
   onInstallUpdate: () => promptInstalarAtualizacao(lastDownloadedUpdate),
 });
 
@@ -65,17 +68,24 @@ updateManager.on("update-not-available", () => {
   logger.info("✅ Nenhuma atualização disponível");
   if (buscaManual) showTrayNotification("✅ Você está atualizado", `Versão atual: ${appVersion}`);
   buscaManual = false;
+  instalarAgora = false;
 });
 
 updateManager.on("error", (error) => {
   logger.error("❌ Erro no auto-update", { error });
   if (buscaManual) showTrayNotification("❌ Falha no update", error?.message || "Erro desconhecido");
   buscaManual = false;
+  instalarAgora = false;
 });
 
 updateManager.on("update-downloaded", (info) => {
   lastDownloadedUpdate = info;
   logger.info("✅ Atualização baixada", info);
+  if (instalarAgora) {
+    logger.info("🚀 Atualizar agora: instalando", { versao: info?.version });
+    showTrayNotification("🚀 Atualizando", `Instalando a versão ${info?.version}; o Prayer reabre sozinho`);
+    return setImmediate(() => updateManager.installUpdate());
+  }
   // um laço só: a busca de hora em hora pode avisar de novo a mesma atualização já baixada
   if (esperandoParaInstalar) return;
   esperandoParaInstalar = true;
@@ -190,6 +200,20 @@ function handleManualUpdateCheck() {
       logger.error("❌ Falha ao buscar atualização manual", { error });
       showTrayNotification("❌ Falha ao buscar atualização", error?.message || "Verifique sua conexão");
     });
+}
+
+// Menu "Atualizar agora": procura, baixa e instala na hora (a loja não precisa fechar e abrir o Prayer).
+function atualizarAgora() {
+  if (!updateManager.isEnabled()) {
+    showTrayNotification("ℹ️ Atualização", "Disponível apenas em builds instalados");
+    return;
+  }
+  if (updateManager.getState().ready) {
+    logger.info("🚀 Atualizar agora: versão já baixada, instalando");
+    return setImmediate(() => updateManager.installUpdate());
+  }
+  instalarAgora = true;
+  handleManualUpdateCheck();
 }
 
 function showAboutDialog() {

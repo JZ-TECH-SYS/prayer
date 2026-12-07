@@ -36,7 +36,7 @@ const JS_PARTES = `(() => {
 })()`;
 const JS_ALTURA = "Math.ceil(document.body.getBoundingClientRect().height)";
 
-const FATIA = 800; // pontos por foto: janela maior que a tela o Windows corta
+const FATIA = 400; // pontos por foto: cabe na tela de qualquer notebook (o Windows encolhe janela maior que a tela)
 
 /**
  * Bobina: cada via vira uma foto na largura exata da cabeça, em preto puro, e vai em ESC/POS pela fila RAW
@@ -57,15 +57,19 @@ async function imprimirComoImagem(html, impressora, bobina) {
       if (partes > 1) await win.webContents.executeJavaScript(`window.__mostrarParte(${p})`);
       const total = Math.ceil((await win.webContents.executeJavaScript(JS_ALTURA)) * zoom);
       const linhas = [];
-      for (let off = 0; off < total; off += FATIA) {
+      // Avança pelo que a foto TROUXE: em tela pequena o Windows encolhe a janela e a foto vem menor que a
+      // FATIA — avançar a FATIA inteira pulava o pé do cupom (Street, notebook, 07/12/2026).
+      for (let off = 0; off < total; ) {
         await win.webContents.executeJavaScript(`document.body.style.transform="translateY(-${off / zoom}px)"`);
         await new Promise((r) => setTimeout(r, 120)); // deixa pintar antes da foto
         let foto = await win.webContents.capturePage();
         if (foto.getSize().width !== pontos) foto = foto.resize({ width: pontos }); // tela com escala do Windows
         const { height } = foto.getSize();
+        if (!height) throw new Error("foto vazia da via");
         const bgra = foto.toBitmap();
         const usar = Math.min(height, total - off);
         linhas.push(bgra.subarray(0, usar * pontos * 4));
+        off += usar;
       }
       await win.webContents.executeJavaScript(`document.body.style.transform=""`);
       const bgra = Buffer.concat(linhas);
